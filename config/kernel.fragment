@@ -1,0 +1,59 @@
+# Kernel config deltas applied on top of OpenWrt's
+# target/linux/mediatek/filogic/config-6.18.
+#
+# This file is appended to the subtarget config, so it wins over both the
+# generic and the target config fragments.
+
+# ---------------------------------------------------------------------------
+# NixOS / systemd requirements
+# (NixOS' systemd module asserts these; the consumer sets features = {} so the
+# assertion is skipped, but they are genuinely needed at runtime.)
+# ---------------------------------------------------------------------------
+CONFIG_DEVTMPFS=y
+CONFIG_AUTOFS_FS=y
+CONFIG_CRYPTO_USER_API_HASH=y
+CONFIG_PSI=y
+CONFIG_CGROUP_FREEZER=y
+CONFIG_CGROUP_DEVICE=y
+
+# NixOS' linux-firmware is zstd-compressed.
+CONFIG_FW_LOADER_COMPRESS_ZSTD=y
+
+# NixOS' initrd is a zstd cpio.
+CONFIG_RD_ZSTD=y
+
+# ---------------------------------------------------------------------------
+# Root on USB: build the USB stack and ext4 in, so the initrd needs no
+# modules at all (and the modules tree can live on the USB store).
+# ---------------------------------------------------------------------------
+CONFIG_USB=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_XHCI_MTK=y
+CONFIG_PHY_MTK_TPHY=y
+CONFIG_USB_STORAGE=y
+CONFIG_USB_UAS=y
+CONFIG_SCSI=y
+CONFIG_BLK_DEV_SD=y
+CONFIG_EXT4_FS=y
+
+# ---------------------------------------------------------------------------
+# nix/infra requirements
+# ---------------------------------------------------------------------------
+
+# nftables: `socket cgroupv2 ...` (cryonet / singbox marks)
+CONFIG_NFT_SOCKET=m
+
+# systemd-networkd veth + nixos containers
+CONFIG_VETH=y
+
+# boot.kernel.sysctl: net.core.default_qdisc=fq
+CONFIG_NET_SCH_FQ=y
+
+# boot.kernel.sysctl: net.ipv4.tcp_congestion_control=bbr
+CONFIG_TCP_CONG_BBR=y
+
+# zramSwap.enable = true (modules/common.nix)
+CONFIG_ZRAM=y
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM_DEF_COMP_LZORLE=y
+CONFIG_CRYPTO_LZO=y
