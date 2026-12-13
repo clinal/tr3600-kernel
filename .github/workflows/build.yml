@@ -48,6 +48,17 @@ jobs:
           path: work/openwrt/dl
           key: openwrt-dl-${{ hashFiles('openwrt-rev') }}
 
+      - name: Cache OpenWrt host tools and toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            work/openwrt/build_dir/host
+            work/openwrt/build_dir/hostpkg
+            work/openwrt/build_dir/toolchain-*
+            work/openwrt/staging_dir/host
+            work/openwrt/staging_dir/toolchain-*
+          key: openwrt-tc-${{ hashFiles('openwrt-rev') }}
+
       - name: Build
         env:
           JOBS: "4"
