@@ -51,6 +51,13 @@ cp "$ROOT/dts/mt7987.dtsi" \
    "$ROOT/dts/mt7987b-cudy-tr3600-v1.dts" \
    "$OW/target/linux/mediatek/dts/"
 cat "$ROOT/patches/tr3600-device.mk" >> "$OW/target/linux/mediatek/image/filogic.mk"
+
+# The generated kernel config is a merge of the generic and subtarget
+# fragments. Put the deltas in the generic fragment as well (and flip its
+# explicit DEVTMPFS=n) so the result does not depend on merge precedence.
+sed -i 's/^# CONFIG_DEVTMPFS is not set$/CONFIG_DEVTMPFS=y/' \
+  "$OW/target/linux/generic/config-6.18"
+cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/generic/config-6.18"
 cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-6.18"
 
 # ---------------------------------------------------------------------------
@@ -106,6 +113,14 @@ done
 # modules). Fail here instead of at boot if a package KCONFIG or a config
 # merge changed them.
 log "checking kernel config"
+for f in .config.target .config.set .config; do
+  echo "== $f"
+  grep -E "CONFIG_(DEVTMPFS|USB_STORAGE|USB_XHCI_MTK|NFT_SOCKET|ZRAM)=" "$LINUX_DIR/$f" 2>/dev/null || true
+done
+for f in generic/config-6.18 mediatek/filogic/config-6.18; do
+  echo "== fragment $f"
+  grep -E "CONFIG_DEVTMPFS=" "$OW/target/linux/$f" 2>/dev/null || true
+done
 for sym in \
   CONFIG_DEVTMPFS CONFIG_AUTOFS_FS CONFIG_CRYPTO_USER_API_HASH \
   CONFIG_RD_ZSTD CONFIG_FW_LOADER_COMPRESS_ZSTD \
