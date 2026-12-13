@@ -71,15 +71,17 @@ make -C "$OW" -j"$JOBS" image
 # ---------------------------------------------------------------------------
 # 4. Collect artifacts
 # ---------------------------------------------------------------------------
-LINUX_DIR=$(echo "$OW"/build_dir/target-*/linux-mediatek_filogic/linux-*)
-[ -d "$LINUX_DIR" ] || { echo "kernel build dir not found" >&2; exit 1; }
+KDIR=$(echo "$OW"/build_dir/target-*/linux-mediatek_filogic)
+[ -d "$KDIR" ] || { echo "kernel build dir not found" >&2; exit 1; }
+LINUX_DIR=$(echo "$KDIR"/linux-[0-9]*)
+[ -d "$LINUX_DIR" ] || { echo "kernel source dir not found" >&2; exit 1; }
 
 KREL_FILE="$LINUX_DIR/include/config/kernel.release"
 [ -f "$KREL_FILE" ] || { echo "kernel.release not found" >&2; exit 1; }
 KVER="$(cat "$KREL_FILE")"
 
-IMG="$LINUX_DIR/Image"
-DTB="$LINUX_DIR/image-mt7987b-cudy-tr3600-v1.dtb"
+IMG="$KDIR/Image"
+DTB="$KDIR/image-mt7987b-cudy-tr3600-v1.dtb"
 CFG="$LINUX_DIR/.config"
 SYSMAP="$LINUX_DIR/System.map"
 ROOTDIR=$(echo "$OW"/build_dir/target-*/root-mediatek)
@@ -88,6 +90,27 @@ MODS="$ROOTDIR/lib/modules/$KVER"
 for f in "$IMG" "$DTB" "$CFG" "$MODS"; do
   [ -e "$f" ] || { echo "missing artifact: $f" >&2; exit 1; }
 done
+
+# The NixOS side relies on these being built in (root on USB, no initrd
+# modules). Fail here instead of at boot if a package KCONFIG or a config
+# merge changed them.
+log "checking kernel config"
+for sym in \
+  CONFIG_DEVTMPFS CONFIG_AUTOFS_FS CONFIG_CRYPTO_USER_API_HASH \
+  CONFIG_RD_ZSTD CONFIG_FW_LOADER_COMPRESS_ZSTD \
+  CONFIG_USB_XHCI_MTK CONFIG_USB_STORAGE CONFIG_USB_UAS CONFIG_EXT4_FS \
+  CONFIG_VETH CONFIG_NET_SCH_FQ CONFIG_TCP_CONG_BBR CONFIG_ZRAM
+do
+  grep -qx "$sym=y" "$CFG" || {
+    echo "kernel config assertion failed: $sym=y" >&2
+    grep -E "^#? ?$sym" "$CFG" >&2 || true
+    exit 1
+  }
+done
+grep -qx "CONFIG_NFT_SOCKET=m" "$CFG" || grep -qx "CONFIG_NFT_SOCKET=y" "$CFG" || {
+  echo "kernel config assertion failed: CONFIG_NFT_SOCKET" >&2
+  exit 1
+}
 
 log "staging artifacts (kernel $KVER)"
 STAGE="$WORK/stage"
@@ -98,6 +121,12 @@ cp "$DTB" "$STAGE/dtbs/mediatek/mt7987b-cudy-tr3600-v1.dtb"
 cp "$CFG" "$STAGE/config"
 [ -f "$SYSMAP" ] && cp "$SYSMAP" "$STAGE/System.map"
 cp -a "$MODS" "$STAGE/lib/modules/$KVER"
+
+# OpenWrt flattens modules.builtin to bare file names; kmod needs the kernel's
+# path-qualified version to detect built-in modules correctly.
+CP_DEST="$STAGE/lib/modules/$KVER"
+cp "$LINUX_DIR/modules.builtin" "$CP_DEST/modules.builtin"
+cp "$LINUX_DIR/modules.builtin.modinfo" "$CP_DEST/modules.builtin.modinfo"
 
 # OpenWrt does not ship modules.dep/modules.alias in the build tree; generate
 # them so kmod in NixOS can resolve dependencies and modalias autoloading.
