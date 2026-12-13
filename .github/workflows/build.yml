@@ -61,8 +61,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           KVER=$(jq -r .modDirVersion dist/manifest.json)
-          TAG="kernel-${KVER}-r${GITHUB_RUN_NUMBER}"
+          REV=$(jq -r .openwrtRev dist/manifest.json)
+          TAG="kernel-${KVER}-${REV:0:12}-r${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" dist/* \
             --title "$TAG" \
-            --notes "OpenWrt kernel $KVER for Cudy TR3600 v1 (MT7987B)." \
+            --notes "OpenWrt kernel $KVER for Cudy TR3600 v1 (MT7987B), built from openwrt@$REV." \
             --prerelease
