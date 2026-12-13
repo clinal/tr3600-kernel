@@ -160,3 +160,18 @@ initrd, so kernel updates never require rebuilding the NixOS side.
 1. Bump `openwrt-rev`.
 2. Let CI publish a new prerelease.
 3. Update the pinned URL/sha256 in the NixOS repo and flash the new FIT.
+
+## Pin strategy
+
+OpenWrt ships release branches (`openwrt-25.12`) and tags (`v25.12.x`), but
+they do **not** carry `target/linux/mediatek/patches-6.18`: MT7987 support only
+exists on `main` (kernel 6.18). Pinning a release tag would therefore build an
+older kernel without MT7987.
+
+So `openwrt-rev` tracks `main` by commit. `.github/workflows/update-pin.yml`
+runs weekly (and manually): it resolves the latest `main` commit, commits it to
+`openwrt-rev`, and dispatches `build.yml`, which publishes a new prerelease
+tagged `kernel-<version>-<openwrt-rev>-r<run>`.
+
+Once a release series carries kernel 6.18 + MT7987, switch the updater to the
+newest release tag and keep the same artifact contract.

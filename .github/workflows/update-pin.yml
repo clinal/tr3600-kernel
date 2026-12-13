@@ -1,0 +1,48 @@
+name: update-pin
+
+# OpenWrt has no release branch for kernel 6.18 / MT7987 yet: openwrt-25.12
+# ships an older kernel, so the MT7987 patches only exist on main. Until a
+# release series carries them, follow main and pin its commit.
+
+on:
+  schedule:
+    # weekly, Monday 03:17 UTC
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update-pin
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve latest OpenWrt main
+        id: latest
+        run: |
+          rev=$(git ls-remote https://github.com/openwrt/openwrt.git refs/heads/main | cut -f1)
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+          echo "current=$(cat openwrt-rev)" >> "$GITHUB_OUTPUT"
+
+      - name: Commit new pin and start a build
+        if: steps.latest.outputs.rev != steps.latest.outputs.current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REV: ${{ steps.latest.outputs.rev }}
+        run: |
+          echo "$REV" > openwrt-rev
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add openwrt-rev
+          git commit -m "openwrt: bump to ${REV:0:12}"
+          git push
+          # Pushes made with GITHUB_TOKEN do not trigger workflows; start the
+          # build explicitly.
+          gh workflow run build.yml --repo "$GITHUB_REPOSITORY"
