@@ -63,10 +63,14 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
 } >> "$OW/.config"
 
 log "make defconfig"
-make -C "$OW" defconfig >/dev/null
+make -C "$OW" defconfig
+grep -E "CONFIG_TARGET_(PROFILE|mediatek_filogic_DEVICE_cudy_tr3600-v1)" "$OW/.config" || {
+  echo "device not selected in .config" >&2
+  exit 1
+}
 
 log "building (jobs=$JOBS)"
-make -C "$OW" -j"$JOBS" image
+make -C "$OW" -j"$JOBS" V=s image
 
 # ---------------------------------------------------------------------------
 # 4. Collect artifacts
