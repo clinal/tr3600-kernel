@@ -70,7 +70,7 @@ grep -E "CONFIG_TARGET_(PROFILE|mediatek_filogic_DEVICE_cudy_tr3600-v1)" "$OW/.c
 }
 
 log "building (jobs=$JOBS)"
-make -C "$OW" -j"$JOBS" V=s image
+make -C "$OW" -j"$JOBS" world
 
 # ---------------------------------------------------------------------------
 # 4. Collect artifacts
