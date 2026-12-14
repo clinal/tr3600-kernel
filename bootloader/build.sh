@@ -93,13 +93,13 @@ CFG="$LINUX_DIR/.config"
 [ -f "$IMG" ] || cp "$LINUX_DIR/arch/arm64/boot/Image" "$IMG"
 
 if [ ! -f "$DTB" ]; then
-  CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-musl-gcc | head -1)
-  [ -n "$CROSS" ] || CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-gcc | head -1)
-  CROSS="${CROSS%-gcc}-"
-  log "building dtb with $CROSS"
-  make -C "$LINUX_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" \
-    mediatek/mt7987b-cudy-tr3600-v1.dtb
-  cp "$LINUX_DIR/arch/arm64/boot/dts/mediatek/mt7987b-cudy-tr3600-v1.dtb" "$DTB"
+  # Board dts lives in the OpenWrt overlay, not in the kernel's dts Makefile,
+  # so build it the way OpenWrt's image rules do: cpp + dtc.
+  log "building dtb with cpp + dtc"
+  gcc -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+    -I "$LINUX_DIR/include" -I "$ROOT/dts" \
+    "$ROOT/dts/mt7987b-cudy-tr3600-v1.dts" -o "$WORK/board.dts"
+  "$LINUX_DIR/scripts/dtc/dtc" -I dts -O dtb -o "$DTB" "$WORK/board.dts"
 fi
 
 for f in "$IMG" "$DTB" "$CFG"; do
