@@ -118,7 +118,7 @@ for sym in CONFIG_KEXEC_FILE CONFIG_KEXEC_CORE CONFIG_BLK_DEV_INITRD \
     exit 1
   }
 done
-grep -qx "CONFIG_MODULES=n" "$CFG" || {
+grep -qx "# CONFIG_MODULES is not set" "$CFG" || {
   echo "bootloader config assertion failed: CONFIG_MODULES=n" >&2
   exit 1
 }
