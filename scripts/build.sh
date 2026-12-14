@@ -72,6 +72,12 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   # afterwards, so the copy of "# CONFIG_DEVTMPFS is not set" used to land
   # after the fragment values and override them.
   echo "CONFIG_KERNEL_DEVTMPFS=y"
+  # The target builds a separate initramfs image (XZ by default), and
+  # Kernel/SetNoInitramfs appends "# CONFIG_RD_<algo> is not set" for every
+  # compression it did not choose, after the fragment values. The NixOS initrd
+  # is a zstd cpio, so choose zstd here: that appends CONFIG_RD_ZSTD=y last.
+  echo "CONFIG_TARGET_INITRAMFS_COMPRESSION_ZSTD=y"
+  echo "# CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ is not set"
 } >> "$OW/.config"
 
 log "make defconfig"
