@@ -88,7 +88,8 @@ DTB="$KDIR/image-mt7987b-cudy-tr3600-v1.dtb"
 CFG="$LINUX_DIR/.config"
 
 if [ ! -f "$DTB" ]; then
-  CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-gcc | head -1)
+  CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-musl-gcc | head -1)
+  [ -n "$CROSS" ] || CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-gcc | head -1)
   CROSS="${CROSS%-gcc}-"
   log "building dtbs with $CROSS"
   make -C "$LINUX_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" dtbs
