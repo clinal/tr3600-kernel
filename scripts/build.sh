@@ -72,6 +72,9 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   # afterwards, so the copy of "# CONFIG_DEVTMPFS is not set" used to land
   # after the fragment values and override them.
   echo "CONFIG_KERNEL_DEVTMPFS=y"
+  echo "CONFIG_KERNEL_PSI=y"
+  echo "CONFIG_KERNEL_CGROUP_FREEZER=y"
+  echo "CONFIG_KERNEL_CGROUP_DEVICE=y"
   # The target builds a separate initramfs image (XZ by default), and
   # Kernel/SetNoInitramfs appends "# CONFIG_RD_<algo> is not set" for every
   # compression it did not choose, after the fragment values. The NixOS initrd
@@ -125,10 +128,13 @@ done
 # merge changed them.
 log "checking kernel config"
 for sym in \
-  CONFIG_DEVTMPFS CONFIG_AUTOFS_FS CONFIG_CRYPTO_USER_API_HASH \
-  CONFIG_RD_ZSTD CONFIG_FW_LOADER_COMPRESS_ZSTD \
+  CONFIG_DEVTMPFS CONFIG_AUTOFS_FS CONFIG_PSI \
+  CONFIG_CGROUP_FREEZER CONFIG_CGROUP_DEVICE \
+  CONFIG_CRYPTO_USER_API_HASH CONFIG_RD_ZSTD \
+  CONFIG_FW_LOADER_COMPRESS CONFIG_FW_LOADER_COMPRESS_ZSTD \
   CONFIG_USB_XHCI_MTK CONFIG_USB_STORAGE CONFIG_USB_UAS CONFIG_EXT4_FS \
-  CONFIG_VETH CONFIG_NET_SCH_FQ CONFIG_TCP_CONG_BBR CONFIG_ZRAM
+  CONFIG_VETH CONFIG_NET_SCH_FQ CONFIG_TCP_CONG_BBR CONFIG_DEFAULT_BBR \
+  CONFIG_ZRAM
 do
   grep -qx "$sym=y" "$CFG" || {
     echo "kernel config assertion failed: $sym=y" >&2

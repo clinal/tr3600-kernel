@@ -17,6 +17,7 @@ CONFIG_CGROUP_FREEZER=y
 CONFIG_CGROUP_DEVICE=y
 
 # NixOS' linux-firmware is zstd-compressed.
+CONFIG_FW_LOADER_COMPRESS=y
 CONFIG_FW_LOADER_COMPRESS_ZSTD=y
 
 # NixOS' initrd is a zstd cpio.
@@ -65,5 +66,8 @@ CONFIG_CRYPTO_LZO=y
 # CONFIG_ZSMALLOC_STAT is not set
 # CONFIG_ZRAM_WRITEBACK is not set
 CONFIG_DEFAULT_BBR=y
+# DEFAULT_* is a choice; both cubic and bbr default to y, and kconfig keeps
+# the first one. Disable cubic after selecting bbr.
+# CONFIG_DEFAULT_CUBIC is not set
 CONFIG_USB_XHCI_PLATFORM=y
 CONFIG_FRAME_WARN=2048
