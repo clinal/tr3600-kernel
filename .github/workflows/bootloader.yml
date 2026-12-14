@@ -113,7 +113,7 @@ jobs:
       # only fails at staging/fit time is still reusable. Save explicitly so
       # the next attempt starts from the completed objects.
       - name: Save target kernel build
-        if: always()
+        if: failure()
         continue-on-error: true
         uses: actions/cache/save@v4
         with:

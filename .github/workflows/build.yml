@@ -112,7 +112,7 @@ jobs:
         run: ./scripts/build.sh
 
       - name: Save target kernel build
-        if: always()
+        if: failure()
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
