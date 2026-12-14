@@ -97,6 +97,23 @@ jobs:
             work/openwrt/staging_dir/toolchain-*
           key: openwrt-tc-${{ hashFiles('openwrt-rev') }}
 
+      - name: Cache target kernel build
+        uses: actions/cache@v4
+        with:
+          path: |
+            work/openwrt/build_dir/target-*
+            work/openwrt/staging_dir/target-*
+            work/openwrt/tmp
+          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**', 'scripts/build.sh') }}
+
+      - name: Cache compiler objects
+        uses: actions/cache@v4
+        with:
+          path: work/openwrt/.ccache
+          key: ccache-usb-${{ hashFiles('openwrt-rev') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-usb-${{ hashFiles('openwrt-rev') }}-
+
       - name: Build
         env:
           JOBS: "4"
