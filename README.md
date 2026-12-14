@@ -15,10 +15,10 @@ This is **not** an OpenWrt fork: the pinned commit lives in
 
 ## Release artifacts
 
-Two independent workflows publish prereleases:
+Two independent workflows publish releases:
 
 - `kernel-<build key>` — full USB kernel + module tree
-- `bootloader-<build key>` — minimal trampoline kernel (Image, dtb, config)
+- `bootloader-<build key>` — flashable trampoline FIT (plus the raw kernel artifact)
 
 The key hashes the inputs (`openwrt-rev`, the relevant kernel config/build
 scripts, `dts/`, `patches/`). A push whose key already has a release builds
@@ -35,13 +35,13 @@ lib/modules/<uname -r>/                   # kernel + mac80211 + mt76 modules,
                                           # modules.dep/modules.alias generated
 ```
 
-Bootloader tarball:
+Bootloader release assets:
 
 ```
-Image                                     # minimal kernel (USB+ext4+kexec)
-dtbs/mediatek/mt7987b-cudy-tr3600-v1.dtb
-config
-System.map
+tr3600-bootloader-fit.itb                 # flash this (kernel + loader + dtb)
+tr3600-bootloader-fit.itb.sha256
+tr3600-bootloader-6.18.67.tar.zst         # raw kernel artifact
+                                          # (Image, dtbs/, config, System.map)
 ```
 
 `manifest.json`:

@@ -9,6 +9,7 @@ on:
       - "dts/**"
       - "patches/**"
       - "bootloader/build.sh"
+      - "fit/**"
       - ".github/workflows/bootloader.yml"
   workflow_dispatch:
 
@@ -33,7 +34,7 @@ jobs:
         run: |
           key=$( {
             cat openwrt-rev
-            find bootloader dts patches -type f -print0 \
+            find bootloader fit dts patches -type f -print0 \
               | LC_ALL=C sort -z \
               | xargs -0 sha256sum
           } | sha256sum | cut -c1-16 )
@@ -123,6 +124,32 @@ jobs:
             work/openwrt/tmp
           key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/kernel.config', 'bootloader/build.sh', 'dts/**', 'patches/**') }}
 
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build bootloader FIT
+        run: |
+          KVER=$(jq -r .modDirVersion dist/manifest.json)
+          OUT=$(nix build --impure --no-link --print-out-paths --expr "
+            let
+              f = builtins.getFlake \"path:$PWD/fit\";
+              pkgs = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
+            in pkgs.callPackage $PWD/fit/package.nix {
+              kernelTar = $PWD/dist/tr3600-bootloader-$KVER.tar.zst;
+              version = \"$KVER\";
+            }")
+          cp "$OUT/fit.itb" dist/tr3600-bootloader-fit.itb
+          FIT_SHA=$(sha256sum dist/tr3600-bootloader-fit.itb | cut -d' ' -f1)
+          printf '%s  %s\n' "$FIT_SHA" tr3600-bootloader-fit.itb \
+            > dist/tr3600-bootloader-fit.itb.sha256
+          jq --arg fit "tr3600-bootloader-fit.itb" --arg sha "$FIT_SHA" \
+            '. + {fit: $fit, fitSha256: $sha}' \
+            dist/manifest.json > dist/manifest.json.new
+          mv dist/manifest.json.new dist/manifest.json
+
       - name: Show manifest
         run: cat dist/manifest.json
 
@@ -148,5 +175,4 @@ jobs:
 
           gh release create "$TAG" dist/* \
             --title "$TAG" \
-            --notes "TR3600 trampoline kernel $KVER, built from openwrt@$REV. The loader initramfs and FIT are assembled by the consumer." \
-            --prerelease
+            --notes "TR3600 bootloader $KVER for Cudy TR3600 v1 (MT7987B), built from openwrt@$REV. Assets: bootloader FIT (flash this) and the raw kernel artifact."
