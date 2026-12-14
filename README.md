@@ -1,4 +1,4 @@
-# tr3600-openwrt
+# tr3600-kernel
 
 Kernel + kernel-module builds for the **Cudy TR3600 v1 (MediaTek MT7987B)**,
 produced by OpenWrt's build system in CI and consumed by a NixOS system.
@@ -15,15 +15,16 @@ This is **not** an OpenWrt fork: the pinned commit lives in
 
 ## Release artifacts
 
-Every build publishes (as a prerelease tag `kernel-<version>-r<run>`):
+Two independent workflows publish prereleases:
 
-```
-tr3600-kernel-<version>.tar.zst
-tr3600-kernel-<version>.tar.zst.sha256
-manifest.json
-```
+- `kernel-<build key>` — full USB kernel + module tree
+- `bootloader-<build key>` — minimal trampoline kernel (Image, dtb, config)
 
-The tarball contains:
+The key hashes the inputs (`openwrt-rev`, the relevant kernel config/build
+scripts, `dts/`, `patches/`). A push whose key already has a release builds
+nothing; `workflow_dispatch` always builds and uses a `-manual-r<N>` tag.
+
+USB kernel tarball:
 
 ```
 Image                                     # arm64 kernel
@@ -34,10 +35,20 @@ lib/modules/<uname -r>/                   # kernel + mac80211 + mt76 modules,
                                           # modules.dep/modules.alias generated
 ```
 
+Bootloader tarball:
+
+```
+Image                                     # minimal kernel (USB+ext4+kexec)
+dtbs/mediatek/mt7987b-cudy-tr3600-v1.dtb
+config
+System.map
+```
+
 `manifest.json`:
 
 ```json
 {
+  "mode": "kernel",
   "kernelVersion": "6.18.67",
   "modDirVersion": "6.18.67",
   "openwrtRev": "…",
@@ -111,12 +122,15 @@ Optional, only if the node runs more than the mesh stack:
 ## Build locally
 
 ```sh
-./scripts/build.sh          # work/ for the OpenWrt tree, dist/ for artifacts
+./scripts/build.sh           # USB kernel + modules
+./bootloader/build.sh        # minimal trampoline kernel
 ```
 
 Needs the usual OpenWrt host dependencies (`build-essential`, `flex`, `bison`,
 `gawk`, `libncurses-dev`, `libssl-dev`, `python3`, `rsync`, `unzip`, `zstd`,
-`kmod`, ~20 GB disk). A cold build takes 1–2 h on 4 cores.
+`kmod`, ~20 GB disk). A cold build takes 10–30 min on 4 cores; CI caches
+downloads, the host/toolchain, and the target kernel build, so an unchanged
+input rebuild is ~5 minutes.
 
 ## Consuming from NixOS
 
@@ -126,7 +140,7 @@ Sketch (lives in the NixOS repo, not here):
 let
   manifest = builtins.fromJSON (builtins.readFile ./kernel-manifest.json);
   src = pkgs.fetchurl {
-    url = "https://github.com/clinal/tr3600-openwrt/releases/download/"
+    url = "https://github.com/clinal/tr3600-kernel/releases/download/"
         + manifest.releaseTag + "/" + manifest.archive;
     hash = manifest.sha256;
   };
