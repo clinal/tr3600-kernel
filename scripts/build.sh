@@ -81,6 +81,12 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   # is a zstd cpio, so choose zstd here: that appends CONFIG_RD_ZSTD=y last.
   echo "CONFIG_TARGET_INITRAMFS_COMPRESSION_ZSTD=y"
   echo "# CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ is not set"
+  # NF_TABLES is a module, so NFT_SOCKET can only be a module too. Select its
+  # kmod package (and its deps explicitly), otherwise the symbol is enabled
+  # but no .ko is installed into the kernel module tree we publish.
+  echo "CONFIG_PACKAGE_kmod-nft-core=y"
+  echo "CONFIG_PACKAGE_kmod-nf-socket=y"
+  echo "CONFIG_PACKAGE_kmod-nft-socket=y"
 } >> "$OW/.config"
 
 log "make defconfig"
@@ -142,10 +148,18 @@ do
     exit 1
   }
 done
-grep -qx "CONFIG_NFT_SOCKET=m" "$CFG" || grep -qx "CONFIG_NFT_SOCKET=y" "$CFG" || {
-  echo "kernel config assertion failed: CONFIG_NFT_SOCKET" >&2
+grep -qx "CONFIG_NFT_SOCKET=m" "$CFG" || {
+  echo "kernel config assertion failed: CONFIG_NFT_SOCKET=m" >&2
   exit 1
 }
+# NF_TABLES is a module, so nft_socket is too; it must actually be installed
+# into the module tree we publish (CONFIG_PACKAGE_kmod-nft-socket selects it).
+for m in nft_socket nf_socket_ipv4 nf_socket_ipv6; do
+  [ -e "$MODS/$m.ko" ] || {
+    echo "kernel module missing from artifact: $m.ko" >&2
+    exit 1
+  }
+done
 
 log "staging artifacts (kernel $KVER)"
 STAGE="$WORK/stage"
