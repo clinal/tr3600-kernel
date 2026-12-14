@@ -54,6 +54,9 @@ cat "$ROOT/bootloader/kernel.config" >> "$OW/target/linux/mediatek/filogic/confi
   # values after our kernel config and disable RD_GZIP.
   echo "# CONFIG_TARGET_ROOTFS_INITRAMFS is not set"
   echo "# CONFIG_TARGET_ROOTFS_INITRAMFS_SEPARATE is not set"
+  # Kernel/Configure appends CONFIG_KERNEL_* from .config after the kernel
+  # fragments; KERNEL_DEVTMPFS defaults to n and would turn DEVTMPFS back off.
+  echo "CONFIG_KERNEL_DEVTMPFS=y"
 } >> "$OW/.config"
 
 log "make defconfig"
