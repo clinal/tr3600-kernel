@@ -113,9 +113,9 @@ done
 # modules). Fail here instead of at boot if a package KCONFIG or a config
 # merge changed them.
 log "checking kernel config"
-for f in .config.target .config.set .config; do
+for f in .config.target .config.override .config.set .config .config.old .config.prev; do
   echo "== $f"
-  grep -E "CONFIG_(DEVTMPFS|USB_STORAGE|USB_XHCI_MTK|NFT_SOCKET|ZRAM)=" "$LINUX_DIR/$f" 2>/dev/null || true
+  grep -nE "DEVTMPFS|INITRAMFS" "$LINUX_DIR/$f" 2>/dev/null | head -10 || true
 done
 for f in generic/config-6.18 mediatek/filogic/config-6.18; do
   echo "== fragment $f"
