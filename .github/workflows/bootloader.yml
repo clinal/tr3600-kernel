@@ -101,7 +101,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/kernel.config', 'dts/**', 'patches/**') }}
+          key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/kernel.config', 'bootloader/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Build
         env:
@@ -121,7 +121,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/kernel.config', 'dts/**', 'patches/**') }}
+          key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/kernel.config', 'bootloader/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Show manifest
         run: cat dist/manifest.json

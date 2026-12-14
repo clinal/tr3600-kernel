@@ -89,6 +89,13 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   echo "CONFIG_PACKAGE_kmod-nft-socket=y"
 } >> "$OW/.config"
 
+# Cache-restored build artifacts are newer than the fresh checkout; make
+# would otherwise rebuild everything. Age the sources so the cache wins.
+find "$OW" \
+  \( -path "$OW/build_dir" -o -path "$OW/staging_dir" -o -path "$OW/dl" \
+     -o -path "$OW/tmp" -o -path "$OW/.git" \) -prune \
+  -o -type f -exec touch -d "2000-01-01" {} + 2>/dev/null || true
+
 log "make defconfig"
 make -C "$OW" defconfig
 grep -E "CONFIG_TARGET_(PROFILE|mediatek_filogic_DEVICE_cudy_tr3600-v1)" "$OW/.config" || {

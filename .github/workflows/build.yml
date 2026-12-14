@@ -104,7 +104,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**') }}
+          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Build
         env:
@@ -120,7 +120,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**') }}
+          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Show manifest
         run: cat dist/manifest.json
