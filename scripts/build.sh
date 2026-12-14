@@ -158,8 +158,10 @@ cp "$CFG" "$STAGE/config"
 cp -a "$MODS" "$STAGE/lib/modules/$KVER"
 
 # OpenWrt flattens modules.builtin to bare file names; kmod needs the kernel's
-# path-qualified version to detect built-in modules correctly.
+# path-qualified version to detect built-in modules correctly. NixOS'
+# makeModulesClosure also expects modules.order next to them.
 CP_DEST="$STAGE/lib/modules/$KVER"
+cp "$LINUX_DIR/modules.order" "$CP_DEST/modules.order"
 cp "$LINUX_DIR/modules.builtin" "$CP_DEST/modules.builtin"
 cp "$LINUX_DIR/modules.builtin.modinfo" "$CP_DEST/modules.builtin.modinfo"
 
