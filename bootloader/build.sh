@@ -93,6 +93,8 @@ if [ ! -f "$DTB" ]; then
   CROSS="${CROSS%-gcc}-"
   log "building dtbs with $CROSS"
   make -C "$LINUX_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" dtbs
+  SRC_DTB="$LINUX_DIR/arch/arm64/boot/dts/mediatek/mt7987b-cudy-tr3600-v1.dtb"
+  [ -f "$SRC_DTB" ] && cp "$SRC_DTB" "$DTB"
 fi
 
 for f in "$IMG" "$DTB" "$CFG"; do
