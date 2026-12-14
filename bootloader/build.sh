@@ -88,14 +88,18 @@ IMG="$KDIR/Image"
 DTB="$KDIR/image-mt7987b-cudy-tr3600-v1.dtb"
 CFG="$LINUX_DIR/.config"
 
+# prepare only compiles the kernel; OpenWrt copies Image/dtbs during the
+# image/install stage, so take them from the kernel build tree.
+[ -f "$IMG" ] || cp "$LINUX_DIR/arch/arm64/boot/Image" "$IMG"
+
 if [ ! -f "$DTB" ]; then
   CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-musl-gcc | head -1)
   [ -n "$CROSS" ] || CROSS=$(echo "$OW"/staging_dir/toolchain-*/bin/*-gcc | head -1)
   CROSS="${CROSS%-gcc}-"
-  log "building dtbs with $CROSS"
-  make -C "$LINUX_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" dtbs
-  SRC_DTB="$LINUX_DIR/arch/arm64/boot/dts/mediatek/mt7987b-cudy-tr3600-v1.dtb"
-  [ -f "$SRC_DTB" ] && cp "$SRC_DTB" "$DTB"
+  log "building dtb with $CROSS"
+  make -C "$LINUX_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" \
+    arch/arm64/boot/dts/mediatek/mt7987b-cudy-tr3600-v1.dtb
+  cp "$LINUX_DIR/arch/arm64/boot/dts/mediatek/mt7987b-cudy-tr3600-v1.dtb" "$DTB"
 fi
 
 for f in "$IMG" "$DTB" "$CFG"; do

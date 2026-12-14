@@ -101,7 +101,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/**', 'dts/**', 'patches/**') }}
+          key: bootloader-target-${{ hashFiles('openwrt-rev', 'bootloader/kernel.config', 'dts/**', 'patches/**') }}
 
       - name: Cache compiler objects
         uses: actions/cache@v4

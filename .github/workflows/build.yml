@@ -104,7 +104,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**', 'scripts/build.sh') }}
+          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**') }}
 
       - name: Cache compiler objects
         uses: actions/cache@v4
