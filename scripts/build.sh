@@ -67,6 +67,11 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   echo "CONFIG_TARGET_mediatek=y"
   echo "CONFIG_TARGET_mediatek_filogic=y"
   echo "CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y"
+  # config/Config-kernel.in defaults KERNEL_DEVTMPFS to n. Kernel/Configure/
+  # Default copies each CONFIG_KERNEL_* from .config over .config.target
+  # afterwards, so the copy of "# CONFIG_DEVTMPFS is not set" used to land
+  # after the fragment values and override them.
+  echo "CONFIG_KERNEL_DEVTMPFS=y"
 } >> "$OW/.config"
 
 log "make defconfig"
@@ -113,14 +118,6 @@ done
 # modules). Fail here instead of at boot if a package KCONFIG or a config
 # merge changed them.
 log "checking kernel config"
-for f in .config.target .config.override .config.set .config .config.old .config.prev; do
-  echo "== $f"
-  grep -nE "DEVTMPFS|INITRAMFS" "$LINUX_DIR/$f" 2>/dev/null | head -10 || true
-done
-for f in generic/config-6.18 mediatek/filogic/config-6.18; do
-  echo "== fragment $f"
-  grep -E "CONFIG_DEVTMPFS=" "$OW/target/linux/$f" 2>/dev/null || true
-done
 for sym in \
   CONFIG_DEVTMPFS CONFIG_AUTOFS_FS CONFIG_CRYPTO_USER_API_HASH \
   CONFIG_RD_ZSTD CONFIG_FW_LOADER_COMPRESS_ZSTD \
