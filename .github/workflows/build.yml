@@ -106,14 +106,6 @@ jobs:
             work/openwrt/tmp
           key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**') }}
 
-      - name: Cache compiler objects
-        uses: actions/cache@v4
-        with:
-          path: work/openwrt/.ccache
-          key: ccache-usb-${{ hashFiles('openwrt-rev') }}-${{ github.run_id }}
-          restore-keys: |
-            ccache-usb-${{ hashFiles('openwrt-rev') }}-
-
       - name: Build
         env:
           JOBS: "4"
@@ -129,14 +121,6 @@ jobs:
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
           key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'dts/**', 'patches/**') }}
-
-      - name: Save compiler objects
-        if: always()
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: work/openwrt/.ccache
-          key: ccache-usb-${{ hashFiles('openwrt-rev') }}-${{ github.run_id }}
 
       - name: Show manifest
         run: cat dist/manifest.json

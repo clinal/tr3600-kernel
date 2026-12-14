@@ -50,7 +50,6 @@ cat "$ROOT/bootloader/kernel.config" >> "$OW/target/linux/mediatek/filogic/confi
   echo "CONFIG_TARGET_mediatek=y"
   echo "CONFIG_TARGET_mediatek_filogic=y"
   echo "CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y"
-  echo "CONFIG_CCACHE=y"
   # No OpenWrt initramfs image; its compression choice would append RD_*
   # values after our kernel config and disable RD_GZIP.
   echo "# CONFIG_TARGET_ROOTFS_INITRAMFS is not set"
@@ -107,7 +106,7 @@ for f in "$IMG" "$DTB" "$CFG"; do
 done
 
 log "checking bootloader kernel config"
-for sym in CONFIG_KEXEC CONFIG_KEXEC_FILE CONFIG_BLK_DEV_INITRD \
+for sym in CONFIG_KEXEC_FILE CONFIG_KEXEC_CORE CONFIG_BLK_DEV_INITRD \
            CONFIG_RD_GZIP CONFIG_DEVTMPFS CONFIG_USB_XHCI_MTK \
            CONFIG_USB_STORAGE CONFIG_EXT4_FS; do
   grep -qx "$sym=y" "$CFG" || {

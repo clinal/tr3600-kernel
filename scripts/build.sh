@@ -67,7 +67,6 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   echo "CONFIG_TARGET_mediatek=y"
   echo "CONFIG_TARGET_mediatek_filogic=y"
   echo "CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y"
-  echo "CONFIG_CCACHE=y"
   # config/Config-kernel.in defaults KERNEL_DEVTMPFS to n. Kernel/Configure/
   # Default copies each CONFIG_KERNEL_* from .config over .config.target
   # afterwards, so the copy of "# CONFIG_DEVTMPFS is not set" used to land
