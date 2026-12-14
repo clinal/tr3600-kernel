@@ -20,7 +20,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The artifact only changes when one of these inputs changes. Pushes that
+  # leave the key alone (workflow edits, README, a re-run of the same state)
+  # do not publish another release; a manual dispatch always builds.
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute build key
+        id: key
+        run: |
+          key=$( {
+            cat openwrt-rev
+            find config dts patches scripts -type f -print0 \
+              | LC_ALL=C sort -z \
+              | xargs -0 sha256sum
+          } | sha256sum | cut -c1-16 )
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "build key: $key"
+
+      - name: Check for an existing release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "kernel-${{ steps.key.outputs.key }}" \
+               --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "kernel-${{ steps.key.outputs.key }} already exists"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
   kernel:
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' || needs.preflight.outputs.exists != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
 
@@ -70,11 +108,27 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_KEY: ${{ needs.preflight.outputs.key }}
         run: |
           KVER=$(jq -r .modDirVersion dist/manifest.json)
           REV=$(jq -r .openwrtRev dist/manifest.json)
-          TAG="kernel-${KVER}-${REV:0:12}-r${GITHUB_RUN_NUMBER}"
+
+          # Automatic builds get one tag per input key, so the same inputs can
+          # never publish twice. A manual dispatch is an explicit rebuild and
+          # gets a run-specific tag instead.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="kernel-${BUILD_KEY}-manual-r${GITHUB_RUN_NUMBER}"
+          else
+            TAG="kernel-${BUILD_KEY}"
+          fi
+
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] &&
+             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $TAG appeared while building, not publishing"
+            exit 0
+          fi
+
           gh release create "$TAG" dist/* \
             --title "$TAG" \
-            --notes "OpenWrt kernel $KVER for Cudy TR3600 v1 (MT7987B), built from openwrt@$REV." \
+            --notes "OpenWrt kernel $KVER for Cudy TR3600 v1 (MT7987B), built from openwrt@$REV. Build key: $BUILD_KEY." \
             --prerelease

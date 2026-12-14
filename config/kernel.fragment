@@ -19,6 +19,8 @@ CONFIG_CGROUP_DEVICE=y
 # NixOS' linux-firmware is zstd-compressed.
 CONFIG_FW_LOADER_COMPRESS=y
 CONFIG_FW_LOADER_COMPRESS_ZSTD=y
+# Exposed by the parent above; openconfig must not stop on a NEW symbol.
+# CONFIG_FW_LOADER_COMPRESS_XZ is not set
 
 # NixOS' initrd is a zstd cpio.
 CONFIG_RD_ZSTD=y
