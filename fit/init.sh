@@ -43,35 +43,56 @@ if [ -z "$mounted" ]; then
   exec sh
 fi
 
+# Resolve symlinks inside the mounted root. Absolute targets like
+# /nix/store/... belong to the USB root, not to this initramfs.
+resolve() {
+  p="$1"
+  i=0
+  while [ "$i" -lt 16 ]; do
+    link="/mnt$p"
+    [ -L "$link" ] || break
+    t="$(readlink "$link" 2>/dev/null || true)"
+    [ -n "$t" ] || break
+    case "$t" in
+      /*) p="$t" ;;
+      *) p="${p%/*}/$t" ;;
+    esac
+    i=$((i + 1))
+  done
+  printf '%s\n' "$p"
+}
+
 # If the previous attempt at this generation never reached multi-user (the
 # success service removes the marker), skip it and try an older generation.
 pending=/mnt/boot/trampoline-pending
 last="$(cat "$pending" 2>/dev/null || true)"
 
-# readlink -f cannot be used here: the profile symlink points at an absolute
-# /nix/store path that only exists inside the mounted USB root, not in this
-# initramfs. Resolve one level and prefix /mnt.
-profile=/mnt/nix/var/nix/profiles/system
-gens="$(readlink "$profile" 2>/dev/null || true)
-$(for l in $(ls -1dt /mnt/nix/var/nix/profiles/system-*-link 2>/dev/null); do
-    readlink "$l" 2>/dev/null
-  done)"
+cur="$(resolve /nix/var/nix/profiles/system)"
+gens="$cur"
+for l in $(ls -1dt /mnt/nix/var/nix/profiles/system-*-link 2>/dev/null); do
+  g="$(resolve "${l#/mnt}")"
+  [ "$g" = "$cur" ] && continue
+  gens="$gens
+$g"
+done
 
 for gen in $gens; do
   case "$gen" in
-    /nix/store/*) gen_mnt="/mnt$gen" ;;
+    /nix/store/*) ;;
     *) continue ;;
   esac
 
-  [ -f "$gen_mnt/kernel" ] || continue
-  [ -f "$gen_mnt/initrd" ] || continue
+  kernel="$(resolve "$gen/kernel")"
+  initrd="$(resolve "$gen/initrd")"
+  [ -f "/mnt$kernel" ] || continue
+  [ -f "/mnt$initrd" ] || continue
 
   if [ -n "$last" ] && [ "$last" = "$gen" ]; then
     echo "trampoline: $gen did not reach multi-user, skipping" >&2
     continue
   fi
 
-  params="$(cat "$gen_mnt/kernel-params" 2>/dev/null || true)"
+  params="$(cat "/mnt$gen/kernel-params" 2>/dev/null || true)"
   echo "trampoline: kexec $gen" >&2
 
   if [ -n "$writable" ]; then
@@ -79,8 +100,8 @@ for gen in $gens; do
   fi
 
   for syscall in --kexec-syscall --kexec-file-syscall; do
-    if kexec $syscall -l "$gen_mnt/kernel" \
-         --initrd="$gen_mnt/initrd" \
+    if kexec $syscall -l "/mnt$kernel" \
+         --initrd="/mnt$initrd" \
          --append="$params init=$gen/init" \
          --dtb=/board.dtb; then
       kexec -e
