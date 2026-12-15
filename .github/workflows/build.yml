@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   # The artifact only changes when one of these inputs changes. Pushes that

@@ -103,11 +103,10 @@ grep -E "CONFIG_TARGET_(PROFILE|mediatek_filogic_DEVICE_cudy_tr3600-v1)" "$OW/.c
 }
 
 log "building (jobs=$JOBS)"
-if ! make -C "$OW" -j"$JOBS" V=s world > "$WORK/build.log" 2>&1; then
-  echo "---- build failed, last 200 lines ----"
-  tail -200 "$WORK/build.log"
-  echo "---- error lines ----"
-  grep -nE "(^| )error:|Error [0-9]|failed" "$WORK/build.log" | tail -40 || true
+if ! make -C "$OW" -j"$JOBS" V=s world 2>&1 | tee "$WORK/build.log"; then
+  echo "---- build failed ----" >&2
+  echo "---- error lines ----" >&2
+  grep -nE "(^| )error:|Error [0-9]|failed" "$WORK/build.log" | tail -40 >&2 || true
   exit 1
 fi
 tail -20 "$WORK/build.log"
