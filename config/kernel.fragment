@@ -27,8 +27,11 @@ CONFIG_RD_ZSTD=y
 
 # The same kernel is used both for the flash trampoline and for normal NixOS.
 # Keep kexec enabled so the trampoline can load a USB generation (and so
-# NixOS can use systemctl kexec). Do not enable CRASH_DUMP here: it exposes
-# the interactive PROC_VMCORE symbol and is not needed for kexec.
+# NixOS can use systemctl kexec). arm64 requires CPU hotplug for kexec;
+# without it machine_kexec_prepare() fails with EBUSY ("CPUs are stuck").
+# Do not enable CRASH_DUMP here: it exposes the interactive PROC_VMCORE
+# symbol and is not needed for kexec.
+CONFIG_HOTPLUG_CPU=y
 CONFIG_KEXEC_FILE=y
 # CONFIG_KEXEC_SIG is not set
 

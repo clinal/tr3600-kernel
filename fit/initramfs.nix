@@ -8,7 +8,8 @@
 # udhcpd/ip so the initrd can serve DHCP and SSH on the LAN without booting
 # NixOS.  The rescue services are only started by init.sh when the switch is
 # on; normal boot never starts them.
-{ stdenvNoCC, cpio, findutils, busybox, kexec-tools, util-linux, openssh, zstd, dtb }:
+{ stdenvNoCC, cpio, findutils, busybox, kexec-tools, util-linux, openssh, zstd,
+  dtb, firmware, firmwareDsp }:
 stdenvNoCC.mkDerivation {
   name = "tr3600-trampoline-initramfs";
 
@@ -21,9 +22,15 @@ stdenvNoCC.mkDerivation {
 
     cp ${busybox}/bin/busybox root/bin/busybox
     for app in sh cat echo ls readlink sleep mkdir rm cp mv grep sed awk \
-               tr cut printf test false true ip ifconfig udhcpd chmod chown ln; do
+               tr cut printf test false true ip ifconfig udhcpd chmod chown ln head; do
       ln -s busybox root/bin/$app
     done
+
+    # The built-in MT7987 2.5GbE PHY driver requests these during probe; without
+    # them the firmware loader stalls for 60s waiting for a sysfs fallback.
+    mkdir -p root/lib/firmware/mediatek/mt7987
+    cp ${firmware} root/lib/firmware/mediatek/mt7987/i2p5ge-phy-pmb.bin
+    cp ${firmwareDsp} root/lib/firmware/mediatek/mt7987/i2p5ge-phy-DSPBitTb.bin
 
     cp ${util-linux}/bin/findfs root/bin/findfs
     cp ${util-linux}/bin/mount root/bin/mount

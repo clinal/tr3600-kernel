@@ -18,8 +18,16 @@ let
 
   static = pkgs.pkgsCross.aarch64-multiplatform.pkgsStatic;
   dtb = "${kernel}/dtbs/mediatek/mt7987b-cudy-tr3600-v1.dtb";
+  firmware = pkgs.fetchurl {
+    url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/mediatek/mt7987/i2p5ge-phy-pmb.bin";
+    hash = "sha256-lB4xGEk9XLFDI5aOvBGTsjQR18MwpWYBTu61HF6n7UU=";
+  };
+  firmwareDsp = pkgs.fetchurl {
+    url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124/mediatek/mt7987/i2p5ge-phy-DSPBitTb.bin";
+    hash = "sha256-H3t/0cJDV24EwWuYxknbHjMm9qcVVWwqVglLzX0wDXE=";
+  };
   initramfs = pkgs.callPackage ./initramfs.nix {
-    inherit dtb;
+    inherit dtb firmware firmwareDsp;
     inherit (static) busybox kexec-tools util-linux openssh;
   };
 in
