@@ -106,7 +106,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
+          key: usb-target-${{ hashFiles('openwrt-rev', 'config/**', 'scripts/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Build kernel
         env:
@@ -122,7 +122,7 @@ jobs:
             work/openwrt/build_dir/target-*
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
-          key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
+          key: usb-target-${{ hashFiles('openwrt-rev', 'config/**', 'scripts/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23

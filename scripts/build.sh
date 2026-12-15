@@ -54,10 +54,10 @@ cp "$ROOT/dts/mt7987.dtsi" \
 cat "$ROOT/patches/tr3600-device.mk" >> "$OW/target/linux/mediatek/image/filogic.mk"
 
 # OpenWrt's Kernel/Configure/Default appends CONFIG_KERNEL_* values from the
-# top-level .config (and package KCONFIG overrides) after the target config
-# fragments. Patch it to append our combined fragment last so it wins over
-# both; otherwise options such as SECURITY/AUDIT/FTRACE get forced back to
-# OpenWrt's defaults.
+# top-level .config after the target config fragments. Patch it to append our
+# combined fragment last to .config.target so it wins over the original target
+# config and those KERNEL_* defaults; otherwise options such as SECURITY,
+# AUDIT, FTRACE and DEFAULT_BBR get forced back to OpenWrt's defaults.
 cat "$ROOT/config/kernel.fragment" "$ROOT/config/host-features.fragment" \
   > "$OW/tr3600-kernel.fragment"
 git -C "$OW" apply --whitespace=nowarn "$ROOT/patches/kernel-fragment-order.patch"

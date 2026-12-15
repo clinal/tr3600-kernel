@@ -106,12 +106,16 @@ USB_STORAGE, USB_UAS, SCSI, BLK_DEV_SD, EXT4_FS   = y
 | `VETH` | `Kind = "veth"` networks, `nixos-containers` |
 | `NET_SCH_FQ` | `net.core.default_qdisc = "fq"` |
 | `TCP_CONG_BBR` | `net.ipv4.tcp_congestion_control = "bbr"` |
-| `ZRAM` + `ZSMALLOC` + `ZRAM_DEF_COMP_LZORLE` + `CRYPTO_LZO` | `zramSwap.enable = true` (`modules/common.nix`) |
+| `ZRAM` + `ZSMALLOC` + `ZRAM_DEF_COMP_ZSTD` + `CRYPTO_LZO` | `zramSwap.enable = true` (`modules/common.nix`) |
 
-Already enabled by OpenWrt and sufficient: `NF_TABLES` (inet/ip/ipv6/bridge),
-`NFT_CT/NAT/MASQ/REDIR/TPROXY`, `NF_CONNTRACK_MARK`, `TUN`, `WIREGUARD`,
-`BRIDGE`, `VLAN_8021Q`, `PPP/PPPOE`, `IP_MULTIPLE_TABLES`,
-`IPV6_MULTIPLE_TABLES`, `USER_NS`, `NET_NS`.
+`config/kernel.fragment` carries the board/NixOS-required deltas. The
+broader common feature set lives in `config/host-features.fragment`, mirroring
+the host NixOS kernel defaults (full nftables/xtables/conntrack, filesystems,
+block/storage, security/LSM, crypto, cgroups/namespaces, tracing/BPF and
+common network protocols) while excluding hardware drivers, architecture
+specific options, tests and deprecated interfaces. `scripts/build.sh` patches
+OpenWrt's `Kernel/Configure/Default` so these fragments are applied after the
+`CONFIG_KERNEL_*` and package overrides and therefore actually win.
 
 Not enabled on purpose: `ACPI`/`EFI`/`DMIID` (no ACPI on this board). The
 NixOS kernel package wrapper must set `features = {}` so NixOS skips its
