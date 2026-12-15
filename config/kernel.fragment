@@ -22,9 +22,8 @@ CONFIG_FW_LOADER_COMPRESS_ZSTD=y
 # Exposed by the parent above; openconfig must not stop on a NEW symbol.
 # CONFIG_FW_LOADER_COMPRESS_XZ is not set
 
-# NixOS' initrd is a zstd cpio; the flash trampoline initrd is gzip.
+# NixOS' initrd and the trampoline/rescue initrd are zstd cpio images.
 CONFIG_RD_ZSTD=y
-CONFIG_RD_GZIP=y
 
 # The same kernel is used both for the flash trampoline and for normal NixOS.
 # Keep kexec enabled so the trampoline can load a USB generation (and so

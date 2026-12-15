@@ -15,7 +15,7 @@ stdenv.mkDerivation {
 
     gzip -9 -n -c ${kernel}/Image > Image.gz
     cp ${dtb} board.dtb
-    cp ${initramfs} initramfs.cpio.gz
+    cp ${initramfs} initramfs.cpio.zst
 
     cat > image.its <<'EOF'
     /dts-v1/;
@@ -47,7 +47,7 @@ stdenv.mkDerivation {
 
         ramdisk {
           description = "TR3600 trampoline/rescue loader";
-          data = /incbin/("initramfs.cpio.gz");
+          data = /incbin/("initramfs.cpio.zst");
           type = "ramdisk";
           arch = "arm64";
           os = "linux";

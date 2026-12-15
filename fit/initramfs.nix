@@ -1,17 +1,18 @@
 # Initramfs for the firmware-resident trampoline kernel.
 #
 # Normal boot: busybox + util-linux findfs/mount + kexec-tools, which mounts
-# the USB NixOS root and kexecs the current generation.
+# the USB NixOS root and kexecs the current generation. The initrd is zstd
+# compressed, matching OpenWrt's RD_ZSTD kernel config.
 #
 # Rescue mode (mode switch on): also contains a static OpenSSH and busybox
 # udhcpd/ip so the initrd can serve DHCP and SSH on the LAN without booting
 # NixOS.  The rescue services are only started by init.sh when the switch is
 # on; normal boot never starts them.
-{ stdenvNoCC, cpio, gzip, findutils, busybox, kexec-tools, util-linux, openssh, dtb }:
+{ stdenvNoCC, cpio, findutils, busybox, kexec-tools, util-linux, openssh, zstd, dtb }:
 stdenvNoCC.mkDerivation {
   name = "tr3600-trampoline-initramfs";
 
-  nativeBuildInputs = [ cpio gzip findutils ];
+  nativeBuildInputs = [ cpio zstd findutils ];
 
   buildCommand = ''
     mkdir -p root/bin root/dev root/proc root/sys root/mnt root/run root/tmp \
@@ -72,7 +73,7 @@ stdenvNoCC.mkDerivation {
     # (especially for /etc/shadow and sshd's /var/empty).
     (cd root && find . -print0 | \
       cpio --null -o -H newc --reproducible --owner=0:0 2>/dev/null) \
-      | gzip -9 -n > $out
+      | zstd -19 -T0 -q -c > $out
   '';
 
   passthru = { inherit dtb; };

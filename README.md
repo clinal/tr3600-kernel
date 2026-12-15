@@ -87,8 +87,8 @@ NixOS/systemd:
 | `CRYPTO_USER_API_HASH` | systemd creds/HMAC |
 | `PSI`, `CGROUP_FREEZER`, `CGROUP_DEVICE` | systemd extras (safe to have) |
 | `FW_LOADER_COMPRESS_ZSTD` | NixOS' `linux-firmware` is zstd-compressed |
-| `RD_ZSTD`, `RD_GZIP` | NixOS initrd is zstd; trampoline/rescue initrd is gzip |
-| `KEXEC`, `KEXEC_FILE`, `CRASH_RESERVE`, `VMCORE_INFO` | trampoline kexecs the USB NixOS generation |
+| `RD_ZSTD` | both NixOS and trampoline/rescue initrds are zstd |
+| `KEXEC`, `KEXEC_FILE` | trampoline kexecs the USB NixOS generation |
 | `GPIO_SYSFS` | trampoline reads the mode switch (GPIO0) |
 
 Root on USB (no initrd modules needed):
