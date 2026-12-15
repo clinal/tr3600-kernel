@@ -62,8 +62,25 @@ mount_usb() {
 
 # The mode switch is GPIO0, active low: physical low means "on".
 mode_switch_on() {
-  base="$(cat /sys/class/gpio/gpiochip0/base 2>/dev/null || true)"
-  [ -n "$base" ] || base=0
+  base=""
+  for chip in /sys/class/gpio/gpiochip*; do
+    [ -r "$chip/base" ] || continue
+    label="$(cat "$chip/label" 2>/dev/null || true)"
+    case "$label" in
+      pinctrl*)
+        base="$(cat "$chip/base" 2>/dev/null || true)"
+        break
+        ;;
+    esac
+  done
+  if [ -z "$base" ]; then
+    for chip in /sys/class/gpio/gpiochip*; do
+      [ -r "$chip/base" ] || continue
+      base="$(cat "$chip/base" 2>/dev/null || true)"
+      [ -n "$base" ] && break
+    done
+  fi
+  [ -n "$base" ] || return 1
   gpio=$((base + 0))
   path="/sys/class/gpio/gpio$gpio"
 
