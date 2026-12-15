@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -124,10 +125,13 @@ jobs:
           key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
 
       - name: Install Nix
-        uses: cachix/install-nix-action@v31
+        uses: DeterminateSystems/nix-installer-action@v23
         with:
-          extra_nix_config: |
+          extra-conf: |
             experimental-features = nix-command flakes
+
+      - name: Use Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
 
       - name: Build trampoline FIT from the same kernel
         run: |

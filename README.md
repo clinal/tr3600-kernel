@@ -173,9 +173,9 @@ The mode switch is GPIO0 (active low). During normal boot (`off`), the
 trampoline mounts the USB NixOS root and kexecs the current generation. If the
 switch is `on` at boot, the trampoline stays in the initrd and starts:
 
-- the Ethernet interface with link carrier (eth0 or eth1) with IPv4
-  `192.168.1.1/24` and a DHCP server for `192.168.1.100-200`
-- IPv6 link-local `fe80::1/64`
+- both Ethernet ports bridged together (`br0`); either port serves IPv4
+  `192.168.77.1/24` and DHCP `192.168.77.100-200`
+- IPv6 ULA `fd77:77:77::1/64`
 - OpenSSH on port 22 with `root` / `nixos`
 
 The USB root is mounted at `/mnt` when available; `kexec` is available for

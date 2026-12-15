@@ -83,7 +83,7 @@ mode_switch_on() {
 
 start_rescue() {
   echo "trampoline: entering rescue mode" >&2
-  echo "trampoline: rescue SSH on 192.168.1.1 and fe80::1 (root/nixos)" >&2
+  echo "trampoline: rescue SSH on 192.168.77.1 and fd77:77:77::1 (root/nixos)" >&2
 
   # Keep the USB root mounted for inspection and manual kexec, but do not
   # make rescue mode depend on it.
@@ -92,7 +92,7 @@ start_rescue() {
 
   mkdir -p /run /etc/ssh /var/empty /root
 
-  # Bring up every Ethernet interface, then use one that has carrier.
+  # Bridge both Ethernet ports so rescue DHCP/SSH works on either cable.
   for d in /sys/class/net/eth*; do
     [ -e "$d" ] || continue
     name="${d##*/}"
@@ -100,20 +100,16 @@ start_rescue() {
   done
 
   lan=""
-  i=0
-  while [ "$i" -lt 5 ]; do
+  brctl delbr br0 2>/dev/null || true
+  if brctl addbr br0 2>/dev/null; then
     for d in /sys/class/net/eth*; do
       [ -e "$d" ] || continue
       name="${d##*/}"
-      if [ "$(cat "$d/carrier" 2>/dev/null || echo 0)" = "1" ]; then
-        lan="$name"
-        break
-      fi
+      brctl addif br0 "$name" 2>/dev/null || true
     done
-    [ -n "$lan" ] && break
-    sleep 1
-    i=$((i + 1))
-  done
+    ip link set br0 up 2>/dev/null || true
+    lan=br0
+  fi
   if [ -z "$lan" ]; then
     for d in /sys/class/net/eth*; do
       [ -e "$d" ] || continue
@@ -123,17 +119,17 @@ start_rescue() {
   fi
 
   if [ -n "$lan" ]; then
-    ip addr add 192.168.1.1/24 dev "$lan" 2>/dev/null || true
+    ip addr add 192.168.77.1/24 dev "$lan" 2>/dev/null || true
 
     echo 0 > "/proc/sys/net/ipv6/conf/$lan/disable_ipv6" 2>/dev/null || true
-    ip -f inet6 addr add fe80::1/64 dev "$lan" 2>/dev/null || true
+    ip -f inet6 addr add fd77:77:77::1/64 dev "$lan" 2>/dev/null || true
 
     cat > /etc/udhcpd.conf <<EOF
-start 192.168.1.100
-end 192.168.1.200
+start 192.168.77.100
+end 192.168.77.200
 interface $lan
 option subnet 255.255.255.0
-option router 192.168.1.1
+option router 192.168.77.1
 lease_file /run/udhcpd.leases
 EOF
     udhcpd -f /etc/udhcpd.conf >/dev/null 2>&1 &

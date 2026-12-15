@@ -22,7 +22,8 @@ stdenvNoCC.mkDerivation {
 
     cp ${busybox}/bin/busybox root/bin/busybox
     for app in sh cat echo ls readlink sleep mkdir rm cp mv grep sed awk \
-               tr cut printf test false true ip ifconfig udhcpd chmod chown ln head; do
+               tr cut printf test false true ip ifconfig udhcpd chmod chown ln \
+               head brctl; do
       ln -s busybox root/bin/$app
     done
 
