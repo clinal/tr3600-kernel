@@ -29,7 +29,6 @@ CONFIG_RD_ZSTD=y
 # Keep kexec enabled so the trampoline can load a USB generation (and so
 # NixOS can use systemctl kexec). Do not enable CRASH_DUMP here: it exposes
 # the interactive PROC_VMCORE symbol and is not needed for kexec.
-CONFIG_KEXEC=y
 CONFIG_KEXEC_FILE=y
 # CONFIG_KEXEC_SIG is not set
 
