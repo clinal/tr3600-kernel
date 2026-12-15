@@ -22,8 +22,28 @@ CONFIG_FW_LOADER_COMPRESS_ZSTD=y
 # Exposed by the parent above; openconfig must not stop on a NEW symbol.
 # CONFIG_FW_LOADER_COMPRESS_XZ is not set
 
-# NixOS' initrd is a zstd cpio.
+# NixOS' initrd is a zstd cpio; the flash trampoline initrd is gzip.
 CONFIG_RD_ZSTD=y
+CONFIG_RD_GZIP=y
+
+# The same kernel is used both for the flash trampoline and for normal NixOS.
+# Keep kexec enabled so the trampoline can load a USB generation (and so
+# NixOS can use systemctl kexec).
+CONFIG_CRASH_RESERVE=y
+CONFIG_VMCORE_INFO=y
+CONFIG_KEXEC_CORE=y
+CONFIG_KEXEC=y
+CONFIG_KEXEC_FILE=y
+# CONFIG_KEXEC_SIG is not set
+CONFIG_CRASH_DUMP=y
+
+# The rescue-initrd switch is read through the legacy GPIO sysfs interface.
+CONFIG_GPIO_SYSFS=y
+CONFIG_GPIO_SYSFS_LEGACY=y
+
+# Static OpenSSH's privilege-separation sandbox uses seccomp filters.
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y
 
 # ---------------------------------------------------------------------------
 # Root on USB: build the USB stack and ext4 in, so the initrd needs no
@@ -33,6 +53,10 @@ CONFIG_USB=y
 CONFIG_USB_XHCI_HCD=y
 CONFIG_USB_XHCI_MTK=y
 CONFIG_PHY_MTK_TPHY=y
+# MT7987 internal 2.5GbE PHY (gmac1 / eth1 / LAN port). Must be built in:
+# if this is a module, the boot-time PHY probe falls back to Generic Clause
+# 45 PHY and eth1 never configures auto-negotiation.
+CONFIG_MEDIATEK_2P5GE_PHY=y
 CONFIG_USB_STORAGE=y
 CONFIG_USB_UAS=y
 CONFIG_SCSI=y

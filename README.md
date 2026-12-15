@@ -15,16 +15,20 @@ This is **not** an OpenWrt fork: the pinned commit lives in
 
 ## Release artifacts
 
-Two independent workflows publish releases:
+One workflow publishes one release containing both artifacts:
 
-- `kernel-<build key>` — full USB kernel + module tree
-- `bootloader-<build key>` — flashable trampoline FIT (plus the raw kernel artifact)
+- `kernel-<build key>` — raw USB kernel + module tarball **and** flashable
+  trampoline/rescue FIT
 
 The key hashes the inputs (`openwrt-rev`, the relevant kernel config/build
-scripts, `dts/`, `patches/`). A push whose key already has a release builds
-nothing; `workflow_dispatch` always builds and uses a `-manual-r<N>` tag.
+scripts, `dts/`, `patches/`, `fit/`). A push whose key already has a release
+builds nothing; `workflow_dispatch` always builds and uses a `-manual-r<N>`
+tag.
 
-USB kernel tarball:
+The kernel tarball is shared by both NixOS (USB root) and the FIT; there is no
+separate bootloader-kernel build.
+
+Kernel tarball:
 
 ```
 Image                                     # arm64 kernel
@@ -35,25 +39,24 @@ lib/modules/<uname -r>/                   # kernel + mac80211 + mt76 modules,
                                           # modules.dep/modules.alias generated
 ```
 
-Bootloader release assets:
+Same release, FIT asset:
 
 ```
-tr3600-bootloader-fit.itb                 # flash this (kernel + loader + dtb)
+tr3600-bootloader-fit.itb                 # flash this (kernel + initramfs + dtb)
 tr3600-bootloader-fit.itb.sha256
-tr3600-bootloader-6.18.67.tar.zst         # raw kernel artifact
-                                          # (Image, dtbs/, config, System.map)
 ```
 
 `manifest.json`:
 
 ```json
 {
-  "mode": "kernel",
   "kernelVersion": "6.18.67",
   "modDirVersion": "6.18.67",
   "openwrtRev": "…",
   "archive": "tr3600-kernel-6.18.67.tar.zst",
   "sha256": "…",
+  "fit": "tr3600-bootloader-fit.itb",
+  "fitSha256": "…",
   "builtAt": "…"
 }
 ```
@@ -84,7 +87,9 @@ NixOS/systemd:
 | `CRYPTO_USER_API_HASH` | systemd creds/HMAC |
 | `PSI`, `CGROUP_FREEZER`, `CGROUP_DEVICE` | systemd extras (safe to have) |
 | `FW_LOADER_COMPRESS_ZSTD` | NixOS' `linux-firmware` is zstd-compressed |
-| `RD_ZSTD` | NixOS' initrd is a zstd cpio |
+| `RD_ZSTD`, `RD_GZIP` | NixOS initrd is zstd; trampoline/rescue initrd is gzip |
+| `KEXEC`, `KEXEC_FILE`, `CRASH_RESERVE`, `VMCORE_INFO` | trampoline kexecs the USB NixOS generation |
+| `GPIO_SYSFS` | trampoline reads the mode switch (GPIO0) |
 
 Root on USB (no initrd modules needed):
 
@@ -119,12 +124,71 @@ Optional, only if the node runs more than the mesh stack:
 - `VXLAN`, `IP_VS*` — only the `dokploy` app uses them (`nodes/home/apps`).
 - `PPP/PPPOE` are already modules; needed if the WAN is PPPoE.
 
+## Flashing the bootloader FIT
+
+The bootloader FIT is the only thing written to the TR3600's NAND. By
+default it goes into slot 1 (`kernel2`), leaving slot 0 (`kernel`) as the
+rollback slot.
+
+1. Download `tr3600-bootloader-fit.itb` and
+   `tr3600-bootloader-fit.itb.sha256` from the desired `kernel-<key>`
+   release.
+2. Verify the checksum:
+
+   ```sh
+   sha256sum -c tr3600-bootloader-fit.itb.sha256
+   ```
+
+3. Copy `tr3600-bootloader-fit.itb` and [`flash-fit.sh`](./flash-fit.sh) to the
+   router. Run the script as root from OpenWrt:
+
+   ```sh
+   ./flash-fit.sh tr3600-bootloader-fit.itb 1 --switch --backup
+   ```
+
+   From NixOS, bring the UBI/U-Boot tools into `PATH` first:
+
+   ```sh
+   sudo nix shell nixpkgs#mtdutils nixpkgs#ubootTools -c \
+     ./flash-fit.sh tr3600-bootloader-fit.itb 1 --switch --backup
+   ```
+
+   Add `--shrink` only if the script reports that the free UBI pool is too
+   small; it can shrink the inactive `rootfs`/`rootfs_data` volumes. Reboot
+   and watch the serial console at 115200 8n1.
+
+   - `--switch` clears `dual_boot.slot_1_invalid` and sets
+     `dual_boot.current_slot=1`.
+   - `--backup` saves the old volume to `/tmp` before replacing it.
+   - Rollback: `fw_setenv dual_boot.current_slot 0`.
+
+U-Boot validates the paired rootfs volume (`rootfs` for slot 0, `rootfs2`
+for slot 1) as squashfs even when the FIT has no rootfs node. `flash-fit.sh`
+keeps a 1-LEB squashfs header stub when it removes or recreates that volume;
+do not leave the paired volume missing or empty.
+
+## Rescue mode
+
+The mode switch is GPIO0 (active low). During normal boot (`off`), the
+trampoline mounts the USB NixOS root and kexecs the current generation. If the
+switch is `on` at boot, the trampoline stays in the initrd and starts:
+
+- `eth1` (LAN) with IPv4 `192.168.1.1/24` and a DHCP server for
+  `192.168.1.100-200`
+- IPv6 link-local `fe80::1/64`
+- OpenSSH on port 22 with `root` / `nixos`
+
+The USB root is mounted at `/mnt` when available; `kexec` is available for
+manual kernel loading. DHCP/SSH are started only in rescue mode.
+
 ## Build locally
 
 ```sh
-./scripts/build.sh           # USB kernel + modules
-./bootloader/build.sh        # minimal trampoline kernel
+./scripts/build.sh           # kernel + modules tarball
 ```
+
+The FIT is assembled by the `build` workflow from the same
+`tr3600-kernel-<ver>.tar.zst` (and `fit/` with Nix).
 
 Needs the usual OpenWrt host dependencies (`build-essential`, `flex`, `bison`,
 `gawk`, `libncurses-dev`, `libssl-dev`, `python3`, `rsync`, `unzip`, `zstd`,
@@ -166,14 +230,18 @@ in
 }
 ```
 
-The FIT is still assembled in Nix from `Image` + `dtbs/...` + the NixOS
-initrd, so kernel updates never require rebuilding the NixOS side.
+The bootloader/trampoline FIT is assembled by the `build` workflow from the
+same kernel artifact and an initramfs built in `fit/`; the initramfs has a
+normal loader path and a switch-controlled rescue SSH path.
 
 ## Updating the kernel
 
 1. Bump `openwrt-rev`.
-2. Let CI publish a new prerelease.
-3. Update the pinned URL/sha256 in the NixOS repo and flash the new FIT.
+2. Let CI publish a new release.
+3. Update the pinned URL/sha256 in the NixOS repo. The USB kernel update does
+   not require flashing the bootloader FIT; if `fit/` or the kernel changed,
+   flash the `tr3600-bootloader-fit.itb` from the same `kernel-<key>` release
+   using the steps above.
 
 ## Pin strategy
 

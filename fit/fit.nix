@@ -1,6 +1,7 @@
-# Firmware FIT for the vendor U-Boot: minimal trampoline kernel + board dtb +
-# the loader initramfs. U-Boot reads this from the UBI kernel slot; the real
-# NixOS kernel and initrd live on the USB stick and are loaded by kexec.
+# Firmware FIT for the vendor U-Boot: the normal TR3600 kernel + board dtb +
+# the trampoline/rescue initramfs. U-Boot reads this from the UBI kernel slot;
+# normal boot kexecs the NixOS generation from USB, while the mode switch can
+# leave the system in the initrd rescue environment.
 { stdenv, gzip, ubootTools, dtc, kernel, initramfs, dtb }:
 stdenv.mkDerivation {
   name = "tr3600-trampoline-fit";
@@ -24,7 +25,7 @@ stdenv.mkDerivation {
 
       images {
         kernel {
-          description = "Linux trampoline";
+          description = "Linux TR3600";
           data = /incbin/("Image.gz");
           type = "kernel";
           arch = "arm64";
@@ -45,7 +46,7 @@ stdenv.mkDerivation {
         };
 
         ramdisk {
-          description = "trampoline loader";
+          description = "TR3600 trampoline/rescue loader";
           data = /incbin/("initramfs.cpio.gz");
           type = "ramdisk";
           arch = "arm64";

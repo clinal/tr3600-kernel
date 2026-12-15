@@ -9,6 +9,7 @@ on:
       - "dts/**"
       - "patches/**"
       - "scripts/**"
+      - "fit/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
@@ -36,7 +37,7 @@ jobs:
         run: |
           key=$( {
             cat openwrt-rev
-            find config dts patches scripts -type f -print0 \
+            find config dts patches scripts fit -type f -print0 \
               | LC_ALL=C sort -z \
               | xargs -0 sha256sum
           } | sha256sum | cut -c1-16 )
@@ -56,7 +57,7 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-  kernel:
+  build:
     needs: preflight
     if: github.event_name == 'workflow_dispatch' || needs.preflight.outputs.exists != 'true'
     runs-on: ubuntu-latest
@@ -106,7 +107,7 @@ jobs:
             work/openwrt/tmp
           key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
 
-      - name: Build
+      - name: Build kernel
         env:
           JOBS: "4"
         run: ./scripts/build.sh
@@ -121,6 +122,32 @@ jobs:
             work/openwrt/staging_dir/target-*
             work/openwrt/tmp
           key: usb-target-${{ hashFiles('openwrt-rev', 'config/kernel.fragment', 'scripts/build.sh', 'dts/**', 'patches/**') }}
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build trampoline FIT from the same kernel
+        run: |
+          KVER=$(jq -r .modDirVersion dist/manifest.json)
+          OUT=$(nix build --impure --no-link --print-out-paths --expr "
+            let
+              f = builtins.getFlake \"path:$PWD/fit\";
+              pkgs = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
+            in pkgs.callPackage $PWD/fit/package.nix {
+              kernelTar = $PWD/dist/tr3600-kernel-$KVER.tar.zst;
+              version = \"$KVER\";
+            }")
+          cp "$OUT/fit.itb" dist/tr3600-bootloader-fit.itb
+          FIT_SHA=$(sha256sum dist/tr3600-bootloader-fit.itb | cut -d' ' -f1)
+          printf '%s  %s\n' "$FIT_SHA" tr3600-bootloader-fit.itb \
+            > dist/tr3600-bootloader-fit.itb.sha256
+          jq --arg fit "tr3600-bootloader-fit.itb" --arg sha "$FIT_SHA" \
+            '. + {fit: $fit, fitSha256: $sha}' \
+            dist/manifest.json > dist/manifest.json.new
+          mv dist/manifest.json.new dist/manifest.json
 
       - name: Show manifest
         run: cat dist/manifest.json
@@ -150,4 +177,4 @@ jobs:
 
           gh release create "$TAG" dist/* \
             --title "$TAG" \
-            --notes "OpenWrt kernel $KVER for Cudy TR3600 v1 (MT7987B), built from openwrt@$REV. Build key: $BUILD_KEY."
+            --notes "TR3600 kernel $KVER and trampoline FIT for Cudy TR3600 v1 (MT7987B), built from openwrt@$REV. Build key: $BUILD_KEY."

@@ -1,50 +1,19 @@
 #!/bin/sh
-# Trampoline init: runs from the FIT in flash, finds the NixOS generation on
-# the USB stick and kexecs its kernel + initrd. Not a NixOS initrd.
+# Trampoline init: runs from the FIT in flash.
+#
+# The mode switch is GPIO0 (active low).  When it is on, stay in this initrd
+# and start a rescue SSH server on the LAN; when it is off, find the current
+# NixOS generation on the USB stick and kexec it.  Not a NixOS initrd.
 
 set -u
 export PATH=/bin
 
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts 2>/dev/null || true
 mount -t proc proc /proc 2>/dev/null || true
 mount -t sysfs sysfs /sys 2>/dev/null || true
 
-root=""
-i=0
-while [ "$i" -lt 30 ]; do
-  root="$(findfs LABEL=nixos 2>/dev/null || true)"
-  [ -n "$root" ] && break
-  sleep 1
-  i=$((i + 1))
-done
-
-if [ -z "$root" ]; then
-  echo "trampoline: no filesystem labeled nixos, trying /dev/sda" >&2
-  root=/dev/sda
-fi
-
-mounted=""
-writable=""
-for dev in "$root" /dev/sda /dev/sda1; do
-  [ -n "$dev" ] || continue
-  if mount -t ext4 -o rw "$dev" /mnt 2>/dev/null; then
-    mounted=1
-    writable=1
-    break
-  fi
-  if mount -t ext4 -o ro "$dev" /mnt 2>/dev/null; then
-    mounted=1
-    break
-  fi
-done
-
-if [ -z "$mounted" ]; then
-  echo "trampoline: cannot mount the USB root" >&2
-  exec sh
-fi
-
-# Resolve symlinks inside the mounted root. Absolute targets like
-# /nix/store/... belong to the USB root, not to this initramfs.
 resolve() {
   p="$1"
   i=0
@@ -62,51 +31,144 @@ resolve() {
   printf '%s\n' "$p"
 }
 
-# If the previous attempt at this generation never reached multi-user (the
-# success service removes the marker), skip it and try an older generation.
-pending=/mnt/boot/trampoline-pending
-last="$(cat "$pending" 2>/dev/null || true)"
+# Mount the USB NixOS root.  $1 is the findfs wait in seconds.
+mount_usb() {
+  wait="${1:-30}"
+  root=""
+  i=0
+  while [ "$i" -lt "$wait" ]; do
+    root="$(findfs LABEL=nixos 2>/dev/null || true)"
+    [ -n "$root" ] && break
+    sleep 1
+    i=$((i + 1))
+  done
 
-cur="$(resolve /nix/var/nix/profiles/system)"
-gens="$cur"
-for l in $(ls -1dt /mnt/nix/var/nix/profiles/system-*-link 2>/dev/null); do
-  g="$(resolve "${l#/mnt}")"
-  [ "$g" = "$cur" ] && continue
-  gens="$gens
-$g"
-done
-
-for gen in $gens; do
-  case "$gen" in
-    /nix/store/*) ;;
-    *) continue ;;
-  esac
-
-  kernel="$(resolve "$gen/kernel")"
-  initrd="$(resolve "$gen/initrd")"
-  [ -f "/mnt$kernel" ] || continue
-  [ -f "/mnt$initrd" ] || continue
-
-  if [ -n "$last" ] && [ "$last" = "$gen" ]; then
-    echo "trampoline: $gen did not reach multi-user, skipping" >&2
-    continue
+  if [ -z "$root" ]; then
+    echo "trampoline: no filesystem labeled nixos, trying /dev/sda" >&2
+    root=/dev/sda
   fi
 
-  params="$(cat "/mnt$gen/kernel-params" 2>/dev/null || true)"
-  echo "trampoline: kexec $gen" >&2
-
-  if [ -n "$writable" ]; then
-    echo "$gen" > "$pending" || writable=""
-  fi
-
-  for syscall in --kexec-syscall --kexec-file-syscall; do
-    if kexec $syscall -l "/mnt$kernel" \
-         --initrd="/mnt$initrd" \
-         --append="$params init=$gen/init" \
-         --dtb=/board.dtb; then
-      kexec -e
+  for dev in "$root" /dev/sda /dev/sda1; do
+    [ -n "$dev" ] || continue
+    if mount -t ext4 -o rw "$dev" /mnt 2>/dev/null; then
+      return 0
+    fi
+    if mount -t ext4 -o ro "$dev" /mnt 2>/dev/null; then
+      return 0
     fi
   done
+  return 1
+}
+
+# The mode switch is GPIO0, active low: physical low means "on".
+mode_switch_on() {
+  base="$(cat /sys/class/gpio/gpiochip0/base 2>/dev/null || true)"
+  [ -n "$base" ] || base=0
+  gpio=$((base + 0))
+  path="/sys/class/gpio/gpio$gpio"
+
+  if [ ! -d "$path" ]; then
+    echo "$gpio" > /sys/class/gpio/export 2>/dev/null || true
+    i=0
+    while [ ! -d "$path" ] && [ "$i" -lt 10 ]; do
+      sleep 1
+      i=$((i + 1))
+    done
+  fi
+
+  [ -r "$path/value" ] || return 1
+  val="$(cat "$path/value" 2>/dev/null || echo 1)"
+  [ "$val" = "0" ]
+}
+
+start_rescue() {
+  echo "trampoline: mode switch on, entering rescue mode" >&2
+  echo "trampoline: rescue SSH on 192.168.1.1 and fe80::1 (root/nixos)" >&2
+
+  # Keep the USB root mounted for inspection and manual kexec, but do not
+  # make rescue mode depend on it.
+  mount_usb 2 || echo "trampoline: USB root not mounted" >&2
+
+  mkdir -p /run /etc/ssh /var/empty /root
+
+  lan=eth1
+  if [ ! -e "/sys/class/net/$lan" ]; then
+    lan="$(ls /sys/class/net 2>/dev/null | grep '^eth' | head -n 1)"
+  fi
+
+  if [ -n "$lan" ]; then
+    ip link set "$lan" up 2>/dev/null || true
+
+    i=0
+    while [ "$(cat "/sys/class/net/$lan/carrier" 2>/dev/null || echo 0)" != "1" ] &&
+          [ "$i" -lt 5 ]; do
+      sleep 1
+      i=$((i + 1))
+    done
+
+    ip addr add 192.168.1.1/24 dev "$lan" 2>/dev/null || true
+
+    echo 0 > "/proc/sys/net/ipv6/conf/$lan/disable_ipv6" 2>/dev/null || true
+    ip -f inet6 addr add fe80::1/64 dev "$lan" 2>/dev/null || true
+
+    cat > /etc/udhcpd.conf <<EOF
+start 192.168.1.100
+end 192.168.1.200
+interface $lan
+option subnet 255.255.255.0
+option router 192.168.1.1
+lease_file /run/udhcpd.leases
+EOF
+    udhcpd -f /etc/udhcpd.conf >/dev/null 2>&1 &
+  fi
+
+  if [ ! -f /etc/ssh/ssh_host_ed25519_key ]; then
+    ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
+  fi
+  # Keep logs on the serial console: there is no syslog in the initramfs.
+  sshd -D -e -f /etc/ssh/sshd_config &
+
+  # Keep PID 1 alive; kexec is available for manual use after logging in.
+  while :; do
+    sleep 3600
+  done
+}
+
+if mode_switch_on; then
+  start_rescue
+fi
+
+if ! mount_usb 30; then
+  echo "trampoline: cannot mount the USB root" >&2
+  exec sh
+fi
+
+gen="$(resolve /nix/var/nix/profiles/system)"
+case "$gen" in
+  /nix/store/*) ;;
+  *)
+    echo "trampoline: no system generation found" >&2
+    exec sh
+    ;;
+esac
+
+kernel="$(resolve "$gen/kernel")"
+initrd="$(resolve "$gen/initrd")"
+if [ ! -f "/mnt$kernel" ] || [ ! -f "/mnt$initrd" ]; then
+  echo "trampoline: generation $gen is missing kernel/initrd" >&2
+  exec sh
+fi
+
+params="$(cat "/mnt$gen/kernel-params" 2>/dev/null || true)"
+echo "trampoline: kexec $gen" >&2
+
+for syscall in --kexec-file-syscall --kexec-syscall; do
+  if kexec $syscall -l "/mnt$kernel" \
+       --initrd="/mnt$initrd" \
+       --append="$params init=$gen/init" \
+       --dtb=/board.dtb; then
+    kexec -e
+  fi
 done
 
 echo "trampoline: kexec failed" >&2

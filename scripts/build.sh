@@ -75,10 +75,9 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   echo "CONFIG_KERNEL_PSI=y"
   echo "CONFIG_KERNEL_CGROUP_FREEZER=y"
   echo "CONFIG_KERNEL_CGROUP_DEVICE=y"
-  # The target builds a separate initramfs image (XZ by default), and
-  # Kernel/SetNoInitramfs appends "# CONFIG_RD_<algo> is not set" for every
-  # compression it did not choose, after the fragment values. The NixOS initrd
-  # is a zstd cpio, so choose zstd here: that appends CONFIG_RD_ZSTD=y last.
+  # The target builds a separate initramfs image; choose zstd for that image.
+  # The main kernel Image still gets both RD_ZSTD=y (NixOS initrd) and
+  # RD_GZIP=y (trampoline/rescue initrd) from kernel.fragment.
   echo "CONFIG_TARGET_INITRAMFS_COMPRESSION_ZSTD=y"
   echo "# CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ is not set"
   # NF_TABLES is a module, so NFT_SOCKET can only be a module too. Select its
@@ -143,9 +142,12 @@ log "checking kernel config"
 for sym in \
   CONFIG_DEVTMPFS CONFIG_AUTOFS_FS CONFIG_PSI \
   CONFIG_CGROUP_FREEZER CONFIG_CGROUP_DEVICE \
-  CONFIG_CRYPTO_USER_API_HASH CONFIG_RD_ZSTD \
+  CONFIG_CRYPTO_USER_API_HASH CONFIG_RD_ZSTD CONFIG_RD_GZIP \
+  CONFIG_KEXEC CONFIG_KEXEC_FILE CONFIG_GPIO_SYSFS CONFIG_GPIO_SYSFS_LEGACY \
+  CONFIG_SECCOMP CONFIG_SECCOMP_FILTER CONFIG_PACKET CONFIG_INET CONFIG_IPV6 \
   CONFIG_FW_LOADER_COMPRESS CONFIG_FW_LOADER_COMPRESS_ZSTD \
   CONFIG_USB_XHCI_MTK CONFIG_USB_STORAGE CONFIG_USB_UAS CONFIG_EXT4_FS \
+  CONFIG_MEDIATEK_2P5GE_PHY \
   CONFIG_VETH CONFIG_NET_SCH_FQ CONFIG_TCP_CONG_BBR CONFIG_DEFAULT_BBR \
   CONFIG_ZRAM
 do
