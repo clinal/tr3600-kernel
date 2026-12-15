@@ -82,30 +82,47 @@ mode_switch_on() {
 }
 
 start_rescue() {
-  echo "trampoline: mode switch on, entering rescue mode" >&2
+  echo "trampoline: entering rescue mode" >&2
   echo "trampoline: rescue SSH on 192.168.1.1 and fe80::1 (root/nixos)" >&2
 
   # Keep the USB root mounted for inspection and manual kexec, but do not
   # make rescue mode depend on it.
-  mount_usb 2 || echo "trampoline: USB root not mounted" >&2
+  grep -q ' /mnt ' /proc/mounts 2>/dev/null || mount_usb 2 || \
+    echo "trampoline: USB root not mounted" >&2
 
   mkdir -p /run /etc/ssh /var/empty /root
 
-  lan=eth1
-  if [ ! -e "/sys/class/net/$lan" ]; then
-    lan="$(ls /sys/class/net 2>/dev/null | grep '^eth' | head -n 1)"
+  # Bring up every Ethernet interface, then use one that has carrier.
+  for d in /sys/class/net/eth*; do
+    [ -e "$d" ] || continue
+    name="${d##*/}"
+    ip link set "$name" up 2>/dev/null || true
+  done
+
+  lan=""
+  i=0
+  while [ "$i" -lt 5 ]; do
+    for d in /sys/class/net/eth*; do
+      [ -e "$d" ] || continue
+      name="${d##*/}"
+      if [ "$(cat "$d/carrier" 2>/dev/null || echo 0)" = "1" ]; then
+        lan="$name"
+        break
+      fi
+    done
+    [ -n "$lan" ] && break
+    sleep 1
+    i=$((i + 1))
+  done
+  if [ -z "$lan" ]; then
+    for d in /sys/class/net/eth*; do
+      [ -e "$d" ] || continue
+      lan="${d##*/}"
+      break
+    done
   fi
 
   if [ -n "$lan" ]; then
-    ip link set "$lan" up 2>/dev/null || true
-
-    i=0
-    while [ "$(cat "/sys/class/net/$lan/carrier" 2>/dev/null || echo 0)" != "1" ] &&
-          [ "$i" -lt 5 ]; do
-      sleep 1
-      i=$((i + 1))
-    done
-
     ip addr add 192.168.1.1/24 dev "$lan" 2>/dev/null || true
 
     echo 0 > "/proc/sys/net/ipv6/conf/$lan/disable_ipv6" 2>/dev/null || true
@@ -140,7 +157,7 @@ fi
 
 if ! mount_usb 30; then
   echo "trampoline: cannot mount the USB root" >&2
-  exec sh
+  start_rescue
 fi
 
 gen="$(resolve /nix/var/nix/profiles/system)"
@@ -148,7 +165,7 @@ case "$gen" in
   /nix/store/*) ;;
   *)
     echo "trampoline: no system generation found" >&2
-    exec sh
+    start_rescue
     ;;
 esac
 
@@ -156,7 +173,7 @@ kernel="$(resolve "$gen/kernel")"
 initrd="$(resolve "$gen/initrd")"
 if [ ! -f "/mnt$kernel" ] || [ ! -f "/mnt$initrd" ]; then
   echo "trampoline: generation $gen is missing kernel/initrd" >&2
-  exec sh
+  start_rescue
 fi
 
 params="$(cat "/mnt$gen/kernel-params" 2>/dev/null || true)"
@@ -172,4 +189,4 @@ for syscall in --kexec-file-syscall --kexec-syscall; do
 done
 
 echo "trampoline: kexec failed" >&2
-exec sh
+start_rescue
