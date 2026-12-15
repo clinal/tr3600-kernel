@@ -157,10 +157,34 @@ do
     exit 1
   }
 done
-grep -qx "CONFIG_NFT_SOCKET=m" "$CFG" || {
-  echo "kernel config assertion failed: CONFIG_NFT_SOCKET=m" >&2
+grep -qx "CONFIG_NETFILTER_XTABLES=m" "$CFG" || {
+  echo "kernel config assertion failed: CONFIG_NETFILTER_XTABLES=m" >&2
   exit 1
 }
+for sym in \
+  CONFIG_IP_NF_IPTABLES CONFIG_IP6_NF_IPTABLES \
+  CONFIG_NETFILTER_XT_MATCH_PKTTYPE CONFIG_NETFILTER_XT_MATCH_CONNTRACK \
+  CONFIG_NETFILTER_XT_MATCH_LIMIT CONFIG_IP_NF_MATCH_RPFILTER \
+  CONFIG_IP6_NF_MATCH_RPFILTER CONFIG_NFT_COMPAT \
+  CONFIG_DUMMY CONFIG_MACVLAN CONFIG_IPVLAN CONFIG_BONDING CONFIG_TUN \
+  CONFIG_WIREGUARD CONFIG_VXLAN CONFIG_GENEVE CONFIG_L2TP CONFIG_XFRM_USER \
+  CONFIG_INET_ESP CONFIG_INET6_ESP CONFIG_NET_SCH_CAKE \
+  CONFIG_INET_DIAG CONFIG_INET_TCP_DIAG CONFIG_PACKET_DIAG CONFIG_UNIX_DIAG
+do
+  grep -qx "$sym=m" "$CFG" || {
+    echo "kernel config assertion failed: $sym=m" >&2
+    grep -E "^#? ?$sym" "$CFG" >&2 || true
+    exit 1
+  }
+done
+for sym in CONFIG_NET_CLS CONFIG_NET_CLS_ACT CONFIG_INET_ESPINTCP CONFIG_INET6_ESPINTCP; do
+  grep -qx "$sym=y" "$CFG" || {
+    echo "kernel config assertion failed: $sym=y" >&2
+    grep -E "^#? ?$sym" "$CFG" >&2 || true
+    exit 1
+  }
+done
+
 # NF_TABLES is a module, so nft_socket is too; it must actually be installed
 # into the module tree we publish (CONFIG_PACKAGE_kmod-nft-socket selects it).
 for m in nft_socket nf_socket_ipv4 nf_socket_ipv6; do
@@ -187,6 +211,17 @@ CP_DEST="$STAGE/lib/modules/$KVER"
 cp "$LINUX_DIR/modules.order" "$CP_DEST/modules.order"
 cp "$LINUX_DIR/modules.builtin" "$CP_DEST/modules.builtin"
 cp "$LINUX_DIR/modules.builtin.modinfo" "$CP_DEST/modules.builtin.modinfo"
+
+# OpenWrt only installs kmod packages selected by the target into the rootfs.
+# Pull in the remaining modules built from our config fragment so NixOS can
+# autoload them (e.g. xtables, wireguard, vxlan, qdiscs).
+find "$LINUX_DIR" -type f -name '*.ko' -print0 | while IFS= read -r -d '' ko; do
+  base="${ko##*/}"
+  [ -e "$CP_DEST/$base" ] && continue
+  rel="${ko#"$LINUX_DIR"/}"
+  mkdir -p "$CP_DEST/kernel/$(dirname "$rel")"
+  cp "$ko" "$CP_DEST/kernel/$rel"
+done
 
 # OpenWrt does not ship modules.dep/modules.alias in the build tree; generate
 # them so kmod in NixOS can resolve dependencies and modalias autoloading.
