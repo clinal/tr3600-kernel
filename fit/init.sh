@@ -153,10 +153,11 @@ EOF
   fi
 
   if [ ! -f /etc/ssh/ssh_host_ed25519_key ]; then
-    ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
+    /bin/ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
   fi
   # Keep logs on the serial console: there is no syslog in the initramfs.
-  sshd -D -e -f /etc/ssh/sshd_config &
+  # OpenSSH requires sshd to be invoked by an absolute path.
+  /bin/sshd -D -e -f /etc/ssh/sshd_config &
 
   # Keep PID 1 alive; kexec is available for manual use after logging in.
   while :; do
