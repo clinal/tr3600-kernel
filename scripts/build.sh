@@ -7,6 +7,7 @@
 #   - dts/ (board dts, not in upstream OpenWrt)
 #   - patches/tr3600-device.mk (device definition)
 #   - config/kernel.fragment (kernel config deltas)
+#   - config/host-features.fragment (common feature set from the host kernel)
 #
 # Outputs in dist/:
 #   tr3600-kernel-<ver>.tar.zst
@@ -52,13 +53,14 @@ cp "$ROOT/dts/mt7987.dtsi" \
    "$OW/target/linux/mediatek/dts/"
 cat "$ROOT/patches/tr3600-device.mk" >> "$OW/target/linux/mediatek/image/filogic.mk"
 
-# The generated kernel config is a merge of the generic and subtarget
-# fragments. Put the deltas in the generic fragment as well (and flip its
-# explicit DEVTMPFS=n) so the result does not depend on merge precedence.
-sed -i 's/^# CONFIG_DEVTMPFS is not set$/CONFIG_DEVTMPFS=y/' \
-  "$OW/target/linux/generic/config-6.18"
-cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/generic/config-6.18"
-cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-6.18"
+# OpenWrt's Kernel/Configure/Default appends CONFIG_KERNEL_* values from the
+# top-level .config (and package KCONFIG overrides) after the target config
+# fragments. Patch it to append our combined fragment last so it wins over
+# both; otherwise options such as SECURITY/AUDIT/FTRACE get forced back to
+# OpenWrt's defaults.
+cat "$ROOT/config/kernel.fragment" "$ROOT/config/host-features.fragment" \
+  > "$OW/tr3600-kernel.fragment"
+git -C "$OW" apply --whitespace=nowarn "$ROOT/patches/kernel-fragment-order.patch"
 
 # ---------------------------------------------------------------------------
 # 3. Build
@@ -67,10 +69,9 @@ cat "$ROOT/config/kernel.fragment" >> "$OW/target/linux/mediatek/filogic/config-
   echo "CONFIG_TARGET_mediatek=y"
   echo "CONFIG_TARGET_mediatek_filogic=y"
   echo "CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y"
-  # config/Config-kernel.in defaults KERNEL_DEVTMPFS to n. Kernel/Configure/
-  # Default copies each CONFIG_KERNEL_* from .config over .config.target
-  # afterwards, so the copy of "# CONFIG_DEVTMPFS is not set" used to land
-  # after the fragment values and override them.
+  # Keep the top-level KERNEL_* knobs in sync with the fragment; the patched
+  # Kernel/Configure/Default also applies the fragment last, so it wins even
+  # where OpenWrt's KERNEL_* defaults say otherwise.
   echo "CONFIG_KERNEL_DEVTMPFS=y"
   echo "CONFIG_KERNEL_PSI=y"
   echo "CONFIG_KERNEL_CGROUP_FREEZER=y"
