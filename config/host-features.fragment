@@ -391,7 +391,10 @@ CONFIG_GENERIC_TRACER=y
 CONFIG_GFS2_FS=m
 CONFIG_GTP=m
 CONFIG_HPFS_FS=m
-CONFIG_HSR=m
+# HSR=m limits NET_DSA and NET_MEDIATEK_SOC to m via their Kconfig
+# "depends on HSR || HSR=n". TR3600 needs mtk_eth built in so it probes
+# at boot with firmware from the initrd instead of stalling late udev.
+# CONFIG_HSR is not set
 CONFIG_HUGETLBFS=y
 CONFIG_HUGETLB_PAGE=y
 CONFIG_HUGETLB_PAGE_OPTIMIZE_VMEMMAP=y
